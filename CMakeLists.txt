@@ -3,11 +3,14 @@ cmake_minimum_required(VERSION 4.0)
 find_package(cmake-bare REQUIRED PATHS node_modules/cmake-bare)
 find_package(cmake-bare-bundle REQUIRED PATHS node_modules/cmake-bare-bundle)
 find_package(cmake-fetch REQUIRED PATHS node_modules/cmake-fetch)
+find_package(cmake-prelude REQUIRED PATHS node_modules/cmake-prelude)
 
 project(bare_build C)
 
-fetch_package("github:holepunchto/bare@1.37.1")
+fetch_package("github:holepunchto/bare@1.38.0")
 fetch_package("github:holepunchto/libpath")
+
+bare_target(target)
 
 add_bare_bundle(
   bare_runtime_bundle
@@ -16,69 +19,13 @@ add_bare_bundle(
   BUILTINS lib/builtins.json
 )
 
-add_executable(bare_runtime)
-
-target_sources(
-  bare_runtime
-  PRIVATE
-    lib/runtime.c
-    lib/runtime.bundle.h
-    lib/runtime/apple.h
-    lib/runtime/linux.h
-    lib/runtime/windows.h
+set(sources
+  lib/runtime.c
+  lib/runtime.bundle.h
+  lib/runtime/apple.h
+  lib/runtime/linux.h
+  lib/runtime/windows.h
 )
-
-if(IOS)
-  set(bare_runtime_rpath "@loader_path/Frameworks")
-elseif(APPLE)
-  set(bare_runtime_rpath "@loader_path/../Frameworks")
-elseif(LINUX)
-  set(bare_runtime_rpath "$ORIGIN/../lib")
-else()
-  set(${target}_rpath "")
-endif()
-
-set_target_properties(
-  bare_runtime
-  PROPERTIES
-  C_STANDARD 99
-  POSITION_INDEPENDENT_CODE ON
-  OUTPUT_NAME bare
-  INSTALL_RPATH "${bare_runtime_rpath}"
-  BUILD_WITH_INSTALL_RPATH ON
-  ENABLE_EXPORTS ON
-)
-
-# Store the rpath as `RPATH` rather than the newer `RUNPATH`, so that
-# `$ORIGIN/../lib` is searched by every `dlopen()` in the process, not only by
-# those the runtime makes itself.
-if(LINUX)
-  target_link_options(bare_runtime PRIVATE -Wl,--disable-new-dtags)
-endif()
-
-target_link_libraries(
-  bare_runtime
-  PUBLIC
-    $<LINK_LIBRARY:WHOLE_ARCHIVE,bare_static>
-  PRIVATE
-    bare::exports
-    rlimit_static
-    path_static
-)
-
-if(APPLE)
-  target_link_options(
-    bare_runtime
-    PRIVATE
-      $<$<CONFIG:Release>:-Wl,-dead_strip,-S,-x>
-  )
-elseif(LINUX OR ANDROID)
-  target_link_options(
-    bare_runtime
-    PRIVATE
-      $<$<CONFIG:Release>:-Wl,--gc-sections,--strip-all>
-  )
-endif()
 
 if(WIN32)
   file(READ "package.json" pkg)
@@ -91,16 +38,42 @@ if(WIN32)
 
   file(GENERATE OUTPUT "runtime.manifest" CONTENT "${manifest}" NEWLINE_STYLE WIN32)
 
-  target_sources(
-    bare_runtime
-    PRIVATE
-      "${CMAKE_CURRENT_BINARY_DIR}/runtime.manifest"
-  )
+  list(APPEND sources "${CMAKE_CURRENT_BINARY_DIR}/runtime.manifest")
 endif()
 
-link_bare_module(bare_runtime bare-fs)
-link_bare_module(bare_runtime bare-os)
+if(IOS)
+  set(rpath Frameworks)
+elseif(APPLE)
+  set(rpath ../Frameworks)
+elseif(LINUX)
+  set(rpath ../lib)
+else()
+  set(rpath)
+endif()
 
-bare_target(target)
+add_executable_target(
+  bare_runtime
+  SOURCES
+    ${sources}
+  FEATURES
+    c_std_99
+  LINK
+    $<LINK_LIBRARY:WHOLE_ARCHIVE,bare::static>
+    bare::exports
+    rlimit::static
+    path::static
+  RPATH
+    "${rpath}"
+  DESTINATION
+    ${target}
+  EXPORT OFF
+)
 
-install(TARGETS bare_runtime RUNTIME DESTINATION ${target})
+set_target_properties(
+  bare_runtime_executable
+  PROPERTIES
+  OUTPUT_NAME bare
+  BUILD_WITH_INSTALL_RPATH ON
+)
+
+link_bare_modules(bare_runtime::executable FROM lib/builtins.json EXCLUDE_FROM bare::static)
