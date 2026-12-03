@@ -1,59 +1,73 @@
 const path = require('path')
-const standalone = require('./standalone')
+const { Version } = require('bare-semver')
+const executable = require('./executable')
 const resolveOptions = require('./lib/options')
 const packBundle = require('./lib/pack-bundle')
 const groupHosts = require('./lib/group-hosts')
-const constants = require('./lib/constants')
+const typed = require('./lib/typed')
+const platformOptions = require('./lib/platform-options')
+
+const apple = require('./lib/platform/apple')
 
 const platforms = {
-  apple: require('./lib/platform/apple'),
+  darwin: apple,
+  ios: apple,
   android: require('./lib/platform/android'),
   linux: require('./lib/platform/linux'),
-  windows: require('./lib/platform/windows')
+  win32: require('./lib/platform/windows')
 }
 
-module.exports = exports = async function* build(entry, preflight = null, opts = {}) {
-  if (typeof preflight === 'object' && preflight !== null) {
-    opts = preflight
-    preflight = null
+module.exports = exports = async function* build(entry, opts = {}) {
+  const { format = 'app' } = opts
+
+  if (format === 'executable') {
+    yield* executable(entry, opts)
+
+    return
   }
 
-  if (opts.standalone && opts.package) {
-    throw new Error('Options `standalone` and `package` are mutually exclusive')
-  }
-
-  if (opts.standalone) {
-    if (preflight) throw new Error('Option `preflight` is not supported in standalone mode')
-
-    if (opts.link && opts.link.length > 0) {
-      throw new Error('Option `link` is not supported in standalone mode')
-    }
-
-    return yield* standalone(entry, opts)
-  }
+  if (format !== 'app' && format !== 'package') throw new Error(`Unknown format '${format}'`)
 
   opts = await resolveOptions(opts)
 
-  const { base, hosts, defer, link = [] } = opts
+  const { base, hosts, defer, link = [], transforms } = opts
+
+  for (const platform of new Set(hosts.map(platformOptions.toPlatform))) {
+    if (platformOptions.resolve(opts, platform).identifier) continue
+
+    throw new Error(`Option \`identifier\` or \`${platform}.identifier\` is required`)
+  }
+
+  try {
+    Version.parse(opts.version)
+  } catch {
+    throw new Error(`Option \`version\` must be a semantic version, got '${opts.version}'`)
+  }
+
+  let { preflight = null } = opts
 
   const groups = groupHosts(hosts, platforms)
+
+  for (const [platform, hosts] of groups) {
+    if (platform.validate) platform.validate({ ...opts, format, hosts })
+  }
 
   const entries = [entry, preflight, ...link].filter(Boolean).map((entry) => path.resolve(entry))
 
   // Linking only needs the entry points, so it doesn't wait for packing.
-  entry = packBundle(entry, { hosts, linked: true, defer }, base)
+  entry = packBundle(entry, { hosts, linked: true, defer, transforms }, base)
   entry.catch(noop)
 
   if (preflight) {
-    preflight = packBundle(preflight, { hosts, linked: true, defer }, base)
+    preflight = packBundle(preflight, { hosts, linked: true, defer, transforms }, base)
     preflight.catch(noop)
   }
 
   for (const [platform, hosts] of groups) {
-    yield* platform(entries, entry, preflight, { ...opts, hosts })
+    yield* typed(platform(entries, entry, preflight, { ...opts, hosts }))
   }
 }
 
-exports.constants = constants
+exports.appleIdentities = require('./lib/platform/apple/identities')
 
 function noop() {}

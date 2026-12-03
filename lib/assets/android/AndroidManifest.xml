@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="${versionCode}" android:versionName="${version}" package="${identifier}">
+  <uses-sdk android:minSdkVersion="${minimumVersion}" android:targetSdkVersion="${targetVersion}" />
+${permissions.map((permission) => `  <uses-permission android:name="${permission}" />\n`).join('')}  <application android:label="${name}"${icon ? ` android:icon="${icon}"` : ''}>
+    <activity android:name="${activity}" android:exported="true" android:configChanges="${configChanges}">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
