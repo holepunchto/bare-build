@@ -192,6 +192,7 @@ test('basic, ios-arm64, executable', async (t) => {
     out,
     base: path.join(fixtures, 'basic'),
     format: 'executable',
+    sign: false,
     hosts: ['ios-arm64']
   })) {
     result.push(path.relative(path.join(out, 'ios'), resource.path))
