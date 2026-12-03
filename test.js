@@ -431,7 +431,7 @@ test(
     const { stdout, stderr } = await run(executable)
 
     t.is(stderr, '')
-    t.alike(stdout.trim().split('\n'), ['Hello world', 'first', 'second', 'third'])
+    t.alike(stdout.trim().split(/\r?\n/), ['Hello world', 'first', 'second', 'third'])
     t.alike(contexts[0], { hosts: [host] })
   }
 )
