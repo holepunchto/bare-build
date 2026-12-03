@@ -7,7 +7,7 @@ find_package(cmake-prelude REQUIRED PATHS node_modules/cmake-prelude)
 
 project(bare_build C)
 
-fetch_package("github:holepunchto/bare@1.38.0")
+fetch_package("github:holepunchto/bare@1.40.0")
 fetch_package("github:holepunchto/libpath")
 
 bare_target(target)

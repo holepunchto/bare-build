@@ -4,9 +4,14 @@
   "description": "Application builder for Bare",
   "exports": {
     "./package": "./package.json",
-    ".": "./index.js",
-    "./standalone": "./standalone.js",
-    "./constants": "./lib/constants.js"
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./executable": {
+      "types": "./executable.d.ts",
+      "default": "./executable.js"
+    }
   },
   "imports": {
     "#host": {
@@ -73,7 +78,9 @@
   },
   "files": [
     "index.js",
-    "standalone.js",
+    "index.d.ts",
+    "executable.js",
+    "executable.d.ts",
     "bin.js",
     "CMakeLists.txt",
     "lib"
@@ -113,10 +120,11 @@
     "bare-build-linux-x64": "1.7.0",
     "bare-build-win32-arm64": "1.7.0",
     "bare-build-win32-x64": "1.7.0",
+    "bare-bundle": "^1.12.0",
     "bare-bundle-id": "^2.0.0",
     "bare-fs": "^4.5.1",
     "bare-lief": "^0.2.10",
-    "bare-link": "^4.0.0",
+    "bare-link": "^5.0.0",
     "bare-module-resolve": "^1.12.0",
     "bare-module-traverse": "^2.0.0",
     "bare-os": "^3.6.2",
@@ -127,14 +135,14 @@
     "bare-tpl": "^1.0.0",
     "bare-unpack": "^1.1.3",
     "bare-url": "^2.3.2",
-    "paparam": "^1.8.0"
+    "paparam": "^1.8.0",
+    "require-asset": "^1.2.4"
   },
   "optionalDependencies": {
     "bare-apk": "^0.2.0",
     "bare-app-image": "^0.1.0"
   },
   "devDependencies": {
-    "bare-bundle": "^1.10.0",
     "bare-module": "^7.0.3",
     "brittle": "^4.1.0",
     "cmake-bare": "^1.19.1",

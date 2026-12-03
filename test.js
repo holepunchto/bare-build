@@ -1,13 +1,17 @@
 const test = require('brittle')
+const fs = require('fs')
 const path = require('path')
 const { isMac, isLinux, platform, arch } = require('which-runtime')
 const { version: os } = require('bare-os/package')
 const build = require('.')
+const executable = require('./executable')
 const { paths, run } = require('./test/helpers')
 
 const fixtures = path.resolve(__dirname, 'test', 'fixtures')
 
 const host = `${platform}-${arch}`
+
+const identifier = 'com.example.MyApp'
 
 // The hosts whose executables this machine can also run
 const native = new Set([
@@ -26,9 +30,10 @@ test('basic, darwin-arm64', async (t) => {
   for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
     out,
     base: path.join(fixtures, 'basic'),
+    identifier,
     hosts: ['darwin-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'darwin'), resource.path))
   }
 
   t.alike(
@@ -48,16 +53,14 @@ test('basic, darwin-arm64, preflight', async (t) => {
   const out = await t.tmp()
   const result = []
 
-  for await (const resource of build(
-    path.join(fixtures, 'basic', 'app.js'),
-    path.join(fixtures, 'basic', 'preflight.js'),
-    {
-      out,
-      base: path.join(fixtures, 'basic'),
-      hosts: ['darwin-arm64']
-    }
-  )) {
-    result.push(path.relative(out, resource))
+  for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
+    out,
+    base: path.join(fixtures, 'basic'),
+    identifier,
+    preflight: path.join(fixtures, 'basic', 'preflight.js'),
+    hosts: ['darwin-arm64']
+  })) {
+    result.push(path.relative(path.join(out, 'darwin'), resource.path))
   }
 
   t.alike(
@@ -81,26 +84,27 @@ test('basic, darwin-arm64, package', { skip: !isMac }, async (t) => {
   for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
     out,
     base: path.join(fixtures, 'basic'),
-    package: true,
+    identifier,
+    format: 'package',
     hosts: ['darwin-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'darwin'), resource.path))
   }
 
   t.alike(result.slice(-1), paths(['My App.pkg']))
 })
 
-test('basic, darwin-arm64, standalone', async (t) => {
+test('basic, darwin-arm64, executable', async (t) => {
   const out = await t.tmp()
   const result = []
 
   for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
     out,
     base: path.join(fixtures, 'basic'),
-    standalone: true,
+    format: 'executable',
     hosts: ['darwin-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'darwin'), resource.path))
   }
 
   t.alike(result, paths(['my-app']))
@@ -113,9 +117,11 @@ test('basic, ios-arm64', async (t) => {
   for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
     out,
     base: path.join(fixtures, 'basic'),
+    identifier,
+    sign: false,
     hosts: ['ios-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'ios'), resource.path))
   }
 
   t.alike(
@@ -135,16 +141,15 @@ test('basic, ios-arm64, preflight', async (t) => {
   const out = await t.tmp()
   const result = []
 
-  for await (const resource of build(
-    path.join(fixtures, 'basic', 'app.js'),
-    path.join(fixtures, 'basic', 'preflight.js'),
-    {
-      out,
-      base: path.join(fixtures, 'basic'),
-      hosts: ['ios-arm64']
-    }
-  )) {
-    result.push(path.relative(out, resource))
+  for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
+    out,
+    base: path.join(fixtures, 'basic'),
+    identifier,
+    preflight: path.join(fixtures, 'basic', 'preflight.js'),
+    sign: false,
+    hosts: ['ios-arm64']
+  })) {
+    result.push(path.relative(path.join(out, 'ios'), resource.path))
   }
 
   t.alike(
@@ -168,26 +173,29 @@ test('basic, ios-arm64, package', { skip: !isMac }, async (t) => {
   for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
     out,
     base: path.join(fixtures, 'basic'),
-    package: true,
+    identifier,
+    format: 'package',
+    sign: false,
     hosts: ['ios-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'ios'), resource.path))
   }
 
   t.alike(result.slice(-1), paths(['My App.pkg']))
 })
 
-test('basic, ios-arm64, standalone', async (t) => {
+test('basic, ios-arm64, executable', async (t) => {
   const out = await t.tmp()
   const result = []
 
   for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
     out,
     base: path.join(fixtures, 'basic'),
-    standalone: true,
+    format: 'executable',
+    sign: false,
     hosts: ['ios-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'ios'), resource.path))
   }
 
   t.alike(result, paths(['my-app']))
@@ -200,9 +208,10 @@ test('basic, linux-arm64', async (t) => {
   for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
     out,
     base: path.join(fixtures, 'basic'),
+    identifier,
     hosts: ['linux-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'linux-arm64'), resource.path))
   }
 
   t.alike(
@@ -221,16 +230,14 @@ test('basic, linux-arm64, preflight', async (t) => {
   const out = await t.tmp()
   const result = []
 
-  for await (const resource of build(
-    path.join(fixtures, 'basic', 'app.js'),
-    path.join(fixtures, 'basic', 'preflight.js'),
-    {
-      out,
-      base: path.join(fixtures, 'basic'),
-      hosts: ['linux-arm64']
-    }
-  )) {
-    result.push(path.relative(out, resource))
+  for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
+    out,
+    base: path.join(fixtures, 'basic'),
+    identifier,
+    preflight: path.join(fixtures, 'basic', 'preflight.js'),
+    hosts: ['linux-arm64']
+  })) {
+    result.push(path.relative(path.join(out, 'linux-arm64'), resource.path))
   }
 
   t.alike(
@@ -253,42 +260,43 @@ test('basic, linux-arm64, package', { skip: !isLinux }, async (t) => {
   for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
     out,
     base: path.join(fixtures, 'basic'),
-    package: true,
+    identifier,
+    format: 'package',
     hosts: ['linux-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'linux-arm64'), resource.path))
   }
 
   t.alike(result.slice(-1), paths(['My App.AppImage']))
 })
 
-test('basic, linux-arm64, standalone', async (t) => {
+test('basic, linux-arm64, executable', async (t) => {
   const out = await t.tmp()
   const result = []
 
   for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
     out,
     base: path.join(fixtures, 'basic'),
-    standalone: true,
+    format: 'executable',
     hosts: ['linux-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'linux-arm64'), resource.path))
   }
 
   t.alike(result, paths(['my-app']))
 })
 
-test('basic, android-arm64, standalone', async (t) => {
+test('basic, android-arm64, executable', async (t) => {
   const out = await t.tmp()
   const result = []
 
   for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
     out,
     base: path.join(fixtures, 'basic'),
-    standalone: true,
+    format: 'executable',
     hosts: ['android-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'android-arm64'), resource.path))
   }
 
   t.alike(result, paths(['my-app']))
@@ -301,9 +309,10 @@ test('basic, win32-arm64', async (t) => {
   for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
     out,
     base: path.join(fixtures, 'basic'),
+    identifier,
     hosts: ['win32-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'win32-arm64'), resource.path))
   }
 
   t.alike(
@@ -322,16 +331,14 @@ test('basic, win32-arm64, preflight', async (t) => {
   const out = await t.tmp()
   const result = []
 
-  for await (const resource of build(
-    path.join(fixtures, 'basic', 'app.js'),
-    path.join(fixtures, 'basic', 'preflight.js'),
-    {
-      out,
-      base: path.join(fixtures, 'basic'),
-      hosts: ['win32-arm64']
-    }
-  )) {
-    result.push(path.relative(out, resource))
+  for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
+    out,
+    base: path.join(fixtures, 'basic'),
+    identifier,
+    preflight: path.join(fixtures, 'basic', 'preflight.js'),
+    hosts: ['win32-arm64']
+  })) {
+    result.push(path.relative(path.join(out, 'win32-arm64'), resource.path))
   }
 
   t.alike(
@@ -347,17 +354,17 @@ test('basic, win32-arm64, preflight', async (t) => {
   )
 })
 
-test('basic, win32-arm64, standalone', async (t) => {
+test('basic, win32-arm64, executable', async (t) => {
   const out = await t.tmp()
   const result = []
 
   for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
     out,
     base: path.join(fixtures, 'basic'),
-    standalone: true,
+    format: 'executable',
     hosts: ['win32-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'win32-arm64'), resource.path))
   }
 
   t.alike(result, paths(['my-app.exe']))
@@ -366,7 +373,7 @@ test('basic, win32-arm64, standalone', async (t) => {
 // Runs the executable rather than just inspecting what was emitted: the runtime
 // may hold a valid stdout handle yet still redirect it away, which no assertion
 // about the built files can catch.
-test('basic, standalone, stdout', { skip: !native.has(host) }, async (t) => {
+test('basic, executable, stdout', { skip: !native.has(host) }, async (t) => {
   const out = await t.tmp()
 
   let executable
@@ -374,10 +381,10 @@ test('basic, standalone, stdout', { skip: !native.has(host) }, async (t) => {
   for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
     out,
     base: path.join(fixtures, 'basic'),
-    standalone: true,
+    format: 'executable',
     hosts: [host]
   })) {
-    executable = resource
+    executable = resource.path
   }
 
   const { code, stdout, stderr } = await run(executable)
@@ -387,6 +394,48 @@ test('basic, standalone, stdout', { skip: !native.has(host) }, async (t) => {
   t.is(stdout.trim(), 'Hello world')
 })
 
+test(
+  'a build passes the bundle through its transforms in order',
+  { skip: !native.has(host) },
+  async (t) => {
+    const out = await t.tmp()
+
+    const contexts = []
+
+    const append = (source) => (bundle, context) => {
+      contexts.push(context)
+
+      for (const key of bundle.keys()) {
+        if (key.endsWith('/app.js')) bundle.write(key, bundle.read(key) + source)
+      }
+
+      return bundle
+    }
+
+    let executable
+
+    for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
+      out,
+      base: path.join(fixtures, 'basic'),
+      format: 'executable',
+      hosts: [host],
+      transforms: [
+        append("\nconsole.log('first')"),
+        append("\nconsole.log('second')"),
+        path.join(fixtures, 'transform.js')
+      ]
+    })) {
+      executable = resource.path
+    }
+
+    const { stdout, stderr } = await run(executable)
+
+    t.is(stderr, '')
+    t.alike(stdout.trim().split(/\r?\n/), ['Hello world', 'first', 'second', 'third'])
+    t.alike(contexts[0], { hosts: [host] })
+  }
+)
+
 test('addon, darwin-arm64', async (t) => {
   const out = await t.tmp()
   const result = []
@@ -394,9 +443,10 @@ test('addon, darwin-arm64', async (t) => {
   for await (const resource of build(path.join(fixtures, 'addon', 'app.js'), {
     out,
     base: path.join(fixtures, 'addon'),
+    identifier,
     hosts: ['darwin-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'darwin'), resource.path))
   }
 
   t.alike(
@@ -422,10 +472,11 @@ test('addon, darwin-arm64, link', async (t) => {
   for await (const resource of build(path.join(fixtures, 'addon', 'host.js'), {
     out,
     base: path.join(fixtures, 'addon'),
+    identifier,
     hosts: ['darwin-arm64'],
     link: [path.join(fixtures, 'addon', 'app.js')]
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'darwin'), resource.path))
   }
 
   t.alike(
@@ -451,9 +502,11 @@ test('addon, ios-arm64', async (t) => {
   for await (const resource of build(path.join(fixtures, 'addon', 'app.js'), {
     out,
     base: path.join(fixtures, 'addon'),
+    identifier,
+    sign: false,
     hosts: ['ios-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'ios'), resource.path))
   }
 
   t.alike(
@@ -479,9 +532,10 @@ test('addon, linux-arm64', async (t) => {
   for await (const resource of build(path.join(fixtures, 'addon', 'app.js'), {
     out,
     base: path.join(fixtures, 'addon'),
+    identifier,
     hosts: ['linux-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'linux-arm64'), resource.path))
   }
 
   t.alike(
@@ -504,9 +558,10 @@ test('addon, win32-arm64', async (t) => {
   for await (const resource of build(path.join(fixtures, 'addon', 'app.js'), {
     out,
     base: path.join(fixtures, 'addon'),
+    identifier,
     hosts: ['win32-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'win32-arm64'), resource.path))
   }
 
   t.alike(
@@ -527,8 +582,8 @@ test('addon, win32-arm64', async (t) => {
 // if the runtime forwards its own module protocol.
 //
 // The base is the repository root as the fixture's dependencies are hoisted
-// there, and everything the bundle references must live within the base.
-test('addon, standalone, load', { skip: !native.has(host) }, async (t) => {
+// there.
+test('addon, executable, load', { skip: !native.has(host) }, async (t) => {
   const out = await t.tmp()
 
   let executable
@@ -536,10 +591,10 @@ test('addon, standalone, load', { skip: !native.has(host) }, async (t) => {
   for await (const resource of build(path.join(fixtures, 'addon', 'app.js'), {
     out,
     base: __dirname,
-    standalone: true,
+    format: 'executable',
     hosts: [host]
   })) {
-    executable = resource
+    executable = resource.path
   }
 
   const { code, stdout, stderr } = await run(executable)
@@ -556,9 +611,10 @@ test('asset, darwin-arm64', async (t) => {
   for await (const resource of build(path.join(fixtures, 'asset', 'app.js'), {
     out,
     base: path.join(fixtures, 'asset'),
+    identifier,
     hosts: ['darwin-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'darwin'), resource.path))
   }
 
   t.alike(
@@ -582,9 +638,11 @@ test('asset, ios-arm64', async (t) => {
   for await (const resource of build(path.join(fixtures, 'asset', 'app.js'), {
     out,
     base: path.join(fixtures, 'asset'),
+    identifier,
+    sign: false,
     hosts: ['ios-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'ios'), resource.path))
   }
 
   t.alike(
@@ -608,9 +666,10 @@ test('asset, linux-arm64', async (t) => {
   for await (const resource of build(path.join(fixtures, 'asset', 'app.js'), {
     out,
     base: path.join(fixtures, 'asset'),
+    identifier,
     hosts: ['linux-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'linux-arm64'), resource.path))
   }
 
   t.alike(
@@ -633,9 +692,10 @@ test('asset, win32-arm64', async (t) => {
   for await (const resource of build(path.join(fixtures, 'asset', 'app.js'), {
     out,
     base: path.join(fixtures, 'asset'),
+    identifier,
     hosts: ['win32-arm64']
   })) {
-    result.push(path.relative(out, resource))
+    result.push(path.relative(path.join(out, 'win32-arm64'), resource.path))
   }
 
   t.alike(
@@ -650,3 +710,420 @@ test('asset, win32-arm64', async (t) => {
     ])
   )
 })
+
+test('the build yields what it made', async (t) => {
+  const out = await t.tmp()
+
+  const result = await artifacts(
+    build(path.join(fixtures, 'basic', 'app.js'), {
+      out,
+      base: path.join(fixtures, 'basic'),
+      identifier,
+      sign: false,
+      hosts: ['darwin-arm64', 'ios-arm64']
+    })
+  )
+
+  t.alike(
+    result.map((resource) => [resource.type, path.relative(out, resource.path)]),
+    [
+      ['app', path.normalize('darwin/My App.app')],
+      ['app', path.normalize('ios/My App.app')]
+    ]
+  )
+})
+
+test('a build replaces the app it built before', async (t) => {
+  const out = await t.tmp()
+
+  const opts = { out, base: path.join(fixtures, 'basic'), identifier, hosts: ['darwin-arm64'] }
+
+  const [app] = await artifacts(build(path.join(fixtures, 'basic', 'app.js'), opts))
+
+  fs.writeFileSync(path.join(app.path, 'stale.txt'), 'left over')
+
+  await artifacts(build(path.join(fixtures, 'basic', 'app.js'), opts))
+
+  t.absent(fs.existsSync(path.join(app.path, 'stale.txt')))
+})
+
+// Runs the executable, as a module packed from outside of the base has to be
+// mounted where the runtime can still reach it.
+test('a dependency reached through a symlink', { skip: !native.has(host) }, async (t) => {
+  const root = await t.tmp()
+
+  const base = path.join(root, 'app')
+  const modules = path.join(root, 'store', 'node_modules')
+
+  const files = {
+    [path.join(base, 'package.json')]: '{ "name": "app", "version": "1.0.0", "main": "app.js" }',
+    [path.join(base, 'app.js')]: "console.log(require('dep'))\n",
+    [path.join(modules, 'dep', 'package.json')]: '{ "name": "dep", "version": "1.0.0" }',
+    [path.join(modules, 'dep', 'index.js')]: "module.exports = require('inner')\n",
+    [path.join(modules, 'inner', 'package.json')]: '{ "name": "inner", "version": "1.0.0" }',
+    [path.join(modules, 'inner', 'index.js')]: "module.exports = 'Hello inner'\n"
+  }
+
+  for (const file in files) {
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, files[file])
+  }
+
+  // As a package manager links a dependency whose own dependencies are next to
+  // it rather than inside of it.
+  fs.mkdirSync(path.join(base, 'node_modules'))
+  fs.symlinkSync(path.join(modules, 'dep'), path.join(base, 'node_modules', 'dep'), 'junction')
+
+  const [executable] = await artifacts(
+    build(path.join(base, 'app.js'), {
+      out: path.join(root, 'out'),
+      base,
+      format: 'executable',
+      hosts: [host]
+    })
+  )
+
+  const { code, stdout, stderr } = await run(executable.path)
+
+  t.is(stderr, '')
+  t.is(code, 0)
+  t.is(stdout.trim(), 'Hello inner')
+})
+
+test('a build leaves a directory it did not make alone', async (t) => {
+  const out = await t.tmp()
+
+  const unrelated = path.join(out, 'win32-arm64', 'My App', 'notes.txt')
+
+  fs.mkdirSync(path.dirname(unrelated), { recursive: true })
+  fs.writeFileSync(unrelated, 'not a build')
+
+  await artifacts(
+    build(path.join(fixtures, 'basic', 'app.js'), {
+      out,
+      base: path.join(fixtures, 'basic'),
+      identifier,
+      hosts: ['win32-arm64']
+    })
+  )
+
+  t.ok(fs.existsSync(unrelated))
+})
+
+test('executables for different platforms do not overwrite each other', async (t) => {
+  const out = await t.tmp()
+
+  const result = await artifacts(
+    build(path.join(fixtures, 'basic', 'app.js'), {
+      out,
+      base: path.join(fixtures, 'basic'),
+      format: 'executable',
+      hosts: ['darwin-arm64', 'linux-arm64', 'android-arm64']
+    })
+  )
+
+  t.alike(
+    result.map((resource) => path.relative(out, resource.path)),
+    paths(['darwin/my-app', 'linux-arm64/my-app', 'android-arm64/my-app'])
+  )
+})
+
+test('the options of a platform apply only to its hosts', async (t) => {
+  const out = await t.tmp()
+
+  const [darwin, ios] = await artifacts(
+    build(path.join(fixtures, 'basic', 'app.js'), {
+      out,
+      base: path.join(fixtures, 'basic'),
+      identifier,
+      sign: false,
+      hosts: ['darwin-arm64', 'ios-arm64'],
+      darwin: { minimumVersion: '14.0' },
+      ios: { minimumVersion: '17.0' }
+    })
+  )
+
+  const darwinPlist = fs.readFileSync(path.join(darwin.path, 'Contents', 'Info.plist'), 'utf8')
+  const iosPlist = fs.readFileSync(path.join(ios.path, 'Info.plist'), 'utf8')
+
+  t.ok(darwinPlist.includes('<key>LSMinimumSystemVersion</key>\n  <string>14.0</string>'))
+  t.ok(iosPlist.includes('<key>MinimumOSVersion</key>\n  <string>17.0</string>'))
+})
+
+test('an app requires an identifier', async (t) => {
+  await t.exception(
+    artifacts(
+      build(path.join(fixtures, 'basic', 'app.js'), {
+        out: await t.tmp(),
+        base: path.join(fixtures, 'basic'),
+        hosts: ['darwin-arm64']
+      })
+    ),
+    /Option `identifier` or `darwin.identifier` is required/
+  )
+})
+
+test('an app requires a semantic version', async (t) => {
+  await t.exception(
+    artifacts(
+      build(path.join(fixtures, 'basic', 'app.js'), {
+        out: await t.tmp(),
+        base: path.join(fixtures, 'basic'),
+        hosts: ['darwin-arm64'],
+        identifier,
+        version: '1.0'
+      })
+    ),
+    /Option `version` must be a semantic version, got '1.0'/
+  )
+})
+
+test('the author is the name in package.json', async (t) => {
+  for (const author of [
+    'Jane Doe <jane@example.com> (https://example.com)',
+    { name: 'Jane Doe', email: 'jane@example.com' }
+  ]) {
+    const base = await t.tmp()
+
+    fs.cpSync(path.join(fixtures, 'basic'), base, { recursive: true })
+
+    const pkg = JSON.parse(fs.readFileSync(path.join(base, 'package.json')))
+
+    fs.writeFileSync(path.join(base, 'package.json'), JSON.stringify({ ...pkg, author }))
+
+    const out = await t.tmp()
+
+    await artifacts(
+      build(path.join(base, 'app.js'), { out, base, identifier, hosts: ['darwin-arm64'] })
+    )
+
+    const info = fs.readFileSync(path.join(out, 'darwin/My App.app/Contents/Info.plist'), 'utf8')
+
+    t.ok(info.includes('<key>NSHumanReadableCopyright</key>\n  <string>Jane Doe</string>'))
+  }
+})
+
+test('strings are escaped for XML', async (t) => {
+  const out = await t.tmp()
+
+  await artifacts(
+    build(path.join(fixtures, 'basic', 'app.js'), {
+      out,
+      base: path.join(fixtures, 'basic'),
+      identifier,
+      hosts: ['darwin-arm64'],
+      name: 'Tom & Jerry',
+      author: '<Hanna-Barbera>'
+    })
+  )
+
+  const info = fs.readFileSync(path.join(out, 'darwin/Tom & Jerry.app/Contents/Info.plist'), 'utf8')
+
+  t.ok(info.includes('<string>Tom &amp; Jerry</string>'))
+  t.ok(info.includes('<string>&lt;Hanna-Barbera&gt;</string>'))
+})
+
+test('signing an Apple package requires an installer identity', async (t) => {
+  await t.exception(
+    artifacts(
+      build(path.join(fixtures, 'basic', 'app.js'), {
+        out: await t.tmp(),
+        base: path.join(fixtures, 'basic'),
+        identifier,
+        format: 'package',
+        sign: true,
+        hosts: ['darwin-arm64']
+      })
+    ),
+    /Option `darwin.installerIdentity` is required to sign a package/
+  )
+})
+
+test('signing options are checked before anything is built', async (t) => {
+  const out = await t.tmp()
+
+  await t.exception(
+    artifacts(
+      build(path.join(fixtures, 'basic', 'app.js'), {
+        out,
+        base: path.join(fixtures, 'basic'),
+        identifier,
+        format: 'package',
+        sign: true,
+        hosts: ['darwin-arm64', 'android-arm64'],
+        darwin: { installerIdentity: 'Developer ID Installer' }
+      })
+    ),
+    /Option `android.keystore` is required to sign a package/
+  )
+
+  t.alike(fs.readdirSync(out), [])
+})
+
+test('a runtime without a prebuild for a host', async (t) => {
+  const out = await t.tmp()
+
+  await t.exception(
+    artifacts(
+      build(path.join(fixtures, 'basic', 'app.js'), {
+        out,
+        base: path.join(fixtures, 'basic'),
+        format: 'executable',
+        hosts: ['darwin-arm64', 'linux-x64'],
+        runtime: { prebuilds: { 'darwin-arm64': () => ({ type: 'executable', path: '' }) } }
+      })
+    ),
+    /Runtime has no prebuild for 'linux-x64'/
+  )
+
+  t.alike(fs.readdirSync(out), [])
+})
+
+test('a prebuild with dependencies that the build cannot ship', async (t) => {
+  const out = await t.tmp()
+
+  const prebuild = () => ({ type: 'executable', path: '', dependencies: ['libdependency.so'] })
+
+  await t.exception(
+    artifacts(
+      build(path.join(fixtures, 'basic', 'app.js'), {
+        out,
+        base: path.join(fixtures, 'basic'),
+        identifier,
+        hosts: ['linux-x64'],
+        runtime: { prebuilds: { 'linux-x64': prebuild } }
+      })
+    ),
+    /Runtime has dependencies for 'linux-x64' that the `app` format can't ship/
+  )
+
+  await t.exception(
+    artifacts(
+      build(path.join(fixtures, 'basic', 'app.js'), {
+        out,
+        base: path.join(fixtures, 'basic'),
+        format: 'executable',
+        hosts: ['win32-x64'],
+        runtime: { prebuilds: { 'win32-x64': prebuild } }
+      })
+    ),
+    /Runtime has dependencies for 'win32-x64' that the `executable` format can't ship/
+  )
+
+  t.alike(fs.readdirSync(out), [])
+})
+
+test('an executable does not support a preflight or linked modules', async (t) => {
+  const entry = path.join(fixtures, 'basic', 'app.js')
+  const opts = { out: await t.tmp(), base: path.join(fixtures, 'basic') }
+
+  await t.exception(
+    artifacts(executable(entry, { ...opts, preflight: entry })),
+    /Option `preflight` is not supported for executables/
+  )
+
+  await t.exception(
+    artifacts(executable(entry, { ...opts, link: [entry] })),
+    /Option `link` is not supported for executables/
+  )
+})
+
+test('a platform overrides only the options that can differ between platforms', async (t) => {
+  const out = await t.tmp()
+
+  const [darwin, ios] = await artifacts(
+    build(path.join(fixtures, 'basic', 'app.js'), {
+      out,
+      base: path.join(fixtures, 'basic'),
+      identifier,
+      sign: false,
+      hosts: ['darwin-arm64', 'ios-arm64'],
+      darwin: { name: 'Other App' },
+      ios: { identifier: 'com.example.MyApp.ios' }
+    })
+  )
+
+  t.is(path.basename(darwin.path), 'My App.app')
+
+  const darwinPlist = fs.readFileSync(path.join(darwin.path, 'Contents', 'Info.plist'), 'utf8')
+  const iosPlist = fs.readFileSync(path.join(ios.path, 'Info.plist'), 'utf8')
+
+  t.ok(darwinPlist.includes(`<string>${identifier}</string>`))
+  t.ok(iosPlist.includes('<string>com.example.MyApp.ios</string>'))
+})
+
+test('the runtime of a platform must have a prebuild for its hosts', async (t) => {
+  const out = await t.tmp()
+
+  await t.exception(
+    artifacts(
+      build(path.join(fixtures, 'basic', 'app.js'), {
+        out,
+        base: path.join(fixtures, 'basic'),
+        format: 'executable',
+        hosts: ['darwin-arm64', 'linux-x64'],
+        runtime: {
+          prebuilds: {
+            'darwin-arm64': () => ({ type: 'executable', path: '' }),
+            'linux-x64': () => ({ type: 'executable', path: '' })
+          }
+        },
+        linux: { runtime: { prebuilds: {} } }
+      })
+    ),
+    /Runtime has no prebuild for 'linux-x64'/
+  )
+
+  t.alike(fs.readdirSync(out), [])
+})
+
+test('a package build only yields what it leaves behind', { skip: !isMac }, async (t) => {
+  const out = await t.tmp()
+  const result = []
+
+  for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
+    out,
+    base: path.join(fixtures, 'basic'),
+    identifier,
+    format: 'package',
+    hosts: ['darwin-arm64']
+  })) {
+    result.push(resource)
+  }
+
+  t.alike(
+    result.map((resource) => [resource.type, path.relative(out, resource.path)]),
+    [['package', path.normalize('darwin/My App.pkg')]]
+  )
+})
+
+test('signing a Windows package requires a subject', async (t) => {
+  const out = await t.tmp()
+
+  await t.exception(
+    artifacts(
+      build(path.join(fixtures, 'basic', 'app.js'), {
+        out,
+        base: path.join(fixtures, 'basic'),
+        identifier,
+        format: 'package',
+        sign: true,
+        hosts: ['win32-arm64']
+      })
+    ),
+    /Option `win32.subject` is required to sign a package/
+  )
+
+  t.alike(fs.readdirSync(out), [])
+})
+
+// What a build made, leaving out what it wrote along the way.
+async function artifacts(resources) {
+  const result = []
+
+  for await (const resource of resources) {
+    if (resource.type !== 'file') result.push(resource)
+  }
+
+  return result
+}
