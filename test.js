@@ -462,6 +462,38 @@ test('an entry that is read from memory has its addons linked', async (t) => {
   t.ok(result.includes(path.normalize('My App.app')))
 })
 
+test(
+  'a module is stored under the extension it is aliased to',
+  { skip: !native.has(host) },
+  async (t) => {
+    const out = await t.tmp()
+
+    const entry = path.join(fixtures, 'basic', 'app.jsx')
+
+    let executable
+
+    for await (const resource of build(entry, {
+      out,
+      base: path.join(fixtures, 'basic'),
+      format: 'executable',
+      hosts: [host],
+      aliases: { '.jsx': '.js' },
+      readModule(url) {
+        if (url.href === pathToFileURL(entry).href) return 'console.log(__filename.slice(-7))'
+
+        return packFs.readModule(url)
+      }
+    })) {
+      executable = resource.path
+    }
+
+    const { stdout, stderr } = await run(executable)
+
+    t.is(stderr, '')
+    t.is(stdout.trim(), '/app.js')
+  }
+)
+
 test('addon, darwin-arm64', async (t) => {
   const out = await t.tmp()
   const result = []
