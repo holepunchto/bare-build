@@ -1,6 +1,8 @@
 const test = require('brittle')
 const fs = require('fs')
+const packFs = require('bare-pack/fs')
 const path = require('path')
+const { pathToFileURL } = require('url')
 const { isMac, isLinux, platform, arch } = require('which-runtime')
 const { version: os } = require('bare-os/package')
 const build = require('.')
@@ -435,6 +437,30 @@ test(
     t.alike(contexts[0], { hosts: [host] })
   }
 )
+
+test('an entry that is read from memory has its addons linked', async (t) => {
+  const out = await t.tmp()
+  const result = []
+
+  const entry = path.join(fixtures, 'addon', 'virtual.js')
+
+  for await (const resource of build(entry, {
+    out,
+    base: path.join(fixtures, 'addon'),
+    identifier,
+    hosts: ['darwin-arm64'],
+    readModule(url) {
+      if (url.href === pathToFileURL(entry).href) return "require('bare-os')"
+
+      return packFs.readModule(url)
+    }
+  })) {
+    result.push(path.relative(path.join(out, 'darwin'), resource.path))
+  }
+
+  t.ok(result.includes(path.normalize(`My App.app/Contents/Frameworks/bare-os.${os}.framework`)))
+  t.ok(result.includes(path.normalize('My App.app')))
+})
 
 test('addon, darwin-arm64', async (t) => {
   const out = await t.tmp()

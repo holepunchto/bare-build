@@ -3,6 +3,7 @@ const { Version } = require('bare-semver')
 const executable = require('./executable')
 const resolveOptions = require('./lib/options')
 const packBundle = require('./lib/pack-bundle')
+const modules = require('./lib/modules')
 const groupHosts = require('./lib/group-hosts')
 const typed = require('./lib/typed')
 const platformOptions = require('./lib/platform-options')
@@ -55,11 +56,15 @@ module.exports = exports = async function* build(entry, opts = {}) {
   const entries = [entry, preflight, ...link].filter(Boolean).map((entry) => path.resolve(entry))
 
   // Linking only needs the entry points, so it doesn't wait for packing.
-  entry = packBundle(entry, { hosts, linked: true, defer, transforms }, base)
+  entry = packBundle(entry, { hosts, linked: true, defer, transforms, ...modules(opts) }, base)
   entry.catch(noop)
 
   if (preflight) {
-    preflight = packBundle(preflight, { hosts, linked: true, defer, transforms }, base)
+    preflight = packBundle(
+      preflight,
+      { hosts, linked: true, defer, transforms, ...modules(opts) },
+      base
+    )
     preflight.catch(noop)
   }
 

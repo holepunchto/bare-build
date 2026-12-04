@@ -162,6 +162,15 @@ interface ExecutableOptions {
    */
   transforms?: (string | Transform)[]
   /**
+   * Read the source of the module at `url`, or `null` if there is none, such as to build an entry
+   * point that is never written to disk. Defaults to reading the file.
+   */
+  readModule?: (url: URL) => Uint8Array | string | null | Promise<Uint8Array | string | null>
+  /** List the files under the prefix `url`. Defaults to listing the directory. */
+  listPrefix?: (url: URL) => Iterable<URL> | AsyncIterable<URL>
+  /** Resolve the module at `url`. Defaults to its real path, following symbolic links. */
+  resolveModule?: (url: URL) => URL | Promise<URL>
+  /**
    * Sign the application. Defaults to `true` for `ios-arm64`, as an iPhone or iPad only runs signed
    * code, and to `false` otherwise.
    */

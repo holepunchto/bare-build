@@ -1,6 +1,7 @@
 const path = require('path')
 const resolveOptions = require('./lib/options')
 const packBundle = require('./lib/pack-bundle')
+const modules = require('./lib/modules')
 const groupHosts = require('./lib/group-hosts')
 const typed = require('./lib/typed')
 
@@ -27,7 +28,11 @@ module.exports = async function* executable(entry, opts = {}) {
 
   const groups = groupHosts(hosts, platforms)
 
-  const bundle = packBundle(path.resolve(entry), { hosts, linked: false, defer, transforms }, base)
+  const bundle = packBundle(
+    path.resolve(entry),
+    { hosts, linked: false, defer, transforms, ...modules(opts) },
+    base
+  )
   bundle.catch(noop)
 
   for (const [platform, hosts] of groups) {
