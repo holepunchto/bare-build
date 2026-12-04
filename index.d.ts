@@ -210,14 +210,6 @@ interface Resource {
   path: string
 }
 
-/** An Apple code signing identity on this machine. */
-interface Identity {
-  /** The SHA-1 hash of the identity. */
-  id: string
-  /** The name of the identity, such as `Apple Development: Jane Doe (ABCDE12345)`. */
-  name: string
-}
-
 /**
  * Build the application at `entry`, yielding every resource as it is written. An app that exists
  * from an earlier build is replaced rather than written into.
@@ -230,7 +222,6 @@ declare namespace build {
     type BuildOptions,
     type DarwinOptions,
     type Host,
-    type Identity,
     type IOSOptions,
     type LinuxOptions,
     type PlatformOptions,
@@ -242,12 +233,6 @@ declare namespace build {
     type TransformContext,
     type Win32Options
   }
-
-  /**
-   * List the Apple code signing identities on this machine, from `keychain` if given. Resolves with
-   * an empty list on other systems.
-   */
-  export function appleIdentities(opts?: { keychain?: string }): Promise<Identity[]>
 }
 
 export = build

@@ -224,18 +224,6 @@ A runtime must have a prebuild for every host in `hosts`, which is checked befor
 
 `link` lists modules whose addons are linked into the application without the modules themselves being bundled. Use it for code the application loads by other means, such as a bundle it reads at runtime. `link` and `preflight` are not supported for executables.
 
-#### `const identities = await build.appleIdentities([options])`
-
-List the Apple code signing identities on this machine, each as `{ id, name }` with the SHA-1 `id` of the identity and its `name`, such as `Apple Development: Jane Doe (ABCDE12345)`. Either can be passed as `applicationIdentity` or `installerIdentity`. On other systems the list is empty.
-
-Options include:
-
-```js
-options = {
-  keychain
-}
-```
-
 #### `for await (const resource of executable(entry[, options]))`
 
 Build standalone executables only, equivalent to `build(entry, { format: 'executable' })`. Importing `bare-build/executable` leaves out the code for apps and packages, which keeps bundles of tools that only need standalone executables small.
@@ -245,6 +233,59 @@ const executable = require('bare-build/executable')
 ```
 
 Options are the same as for `build()`, minus those that only apply to apps and packages.
+
+#### `const identities = await identities([options])`
+
+List the Apple code signing identities on this machine, each as `{ id, name }` with the SHA-1 `id` of the identity and its `name`, such as `Apple Development: Jane Doe (ABCDE12345)`. Either can be passed as `applicationIdentity` or `installerIdentity`. On other systems the list is empty.
+
+```js
+const identities = require('bare-build/apple/identities')
+```
+
+Options include:
+
+```js
+options = {
+  keychain
+}
+```
+
+#### `await sign(resource[, options])`
+
+Sign the app, executable or other code at `resource` with `codesign`, as a build does when `sign` is set. The options have the same names and defaults as the options of `darwin` and `ios`. Without `entitlements`, they are taken from `provisioningProfile` if given. macOS only.
+
+```js
+const sign = require('bare-build/apple/sign')
+```
+
+Options include:
+
+```js
+options = {
+  applicationIdentity: 'Apple Development',
+  provisioningProfile,
+  keychain,
+  entitlements,
+  hardenedRuntime: false
+}
+```
+
+#### `await sign(resource[, options])`
+
+Sign the app, executable or package at `resource` with `signtool`, as a build does when `sign` is set. The options have the same names as the options of `win32`. Without `subjectName` or `thumbprint`, the best certificate is picked. Windows only.
+
+```js
+const sign = require('bare-build/windows/sign')
+```
+
+Options include:
+
+```js
+options = {
+  subjectName,
+  thumbprint
+}
+```
 
 ## CLI
 
