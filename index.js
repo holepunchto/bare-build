@@ -68,6 +68,4 @@ module.exports = exports = async function* build(entry, opts = {}) {
   }
 }
 
-exports.appleIdentities = require('./lib/platform/apple/identities')
-
 function noop() {}

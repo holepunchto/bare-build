@@ -11,6 +11,18 @@
     "./executable": {
       "types": "./executable.d.ts",
       "default": "./executable.js"
+    },
+    "./apple/identities": {
+      "types": "./apple/identities.d.ts",
+      "default": "./apple/identities.js"
+    },
+    "./apple/sign": {
+      "types": "./apple/sign.d.ts",
+      "default": "./apple/sign.js"
+    },
+    "./windows/sign": {
+      "types": "./windows/sign.d.ts",
+      "default": "./windows/sign.js"
     }
   },
   "imports": {
@@ -81,6 +93,8 @@
     "index.d.ts",
     "executable.js",
     "executable.d.ts",
+    "apple",
+    "windows",
     "bin.js",
     "CMakeLists.txt",
     "lib"
