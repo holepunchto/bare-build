@@ -139,6 +139,7 @@ options = {
   readModule,
   listPrefix,
   resolveModule,
+  aliases,
   sign: false,
   darwin: {
     assetCatalog,
@@ -226,6 +227,8 @@ A runtime must have a prebuild for every host in `hosts`, which is checked befor
 `transforms` lists functions to pass each packed bundle through, in order, such as to lower or compress it. Each is called as `transform(bundle, context)`, where `context` is `{ hosts }`, and returns the bundle to use in its place, or a promise for it. A string names a module that exports such a function, resolved from `base`.
 
 `readModule`, `listPrefix` and `resolveModule` change how modules are read, such as to build an entry point that is never written to disk. They are passed to both <https://github.com/holepunchto/bare-pack> and <https://github.com/holepunchto/bare-link>, and default to reading the file system.
+
+`aliases` maps extensions that are not recognized to ones that are, such as `{ '.jsx': '.js' }`, as the option of <https://github.com/holepunchto/bare-module-traverse>. A module is typed and stored by the extension it is aliased to, so `readModule` must return source of that type.
 
 `link` lists modules whose addons are linked into the application without the modules themselves being bundled. Use it for code the application loads by other means, such as a bundle it reads at runtime. `link` and `preflight` are not supported for executables.
 

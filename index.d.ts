@@ -171,6 +171,11 @@ interface ExecutableOptions {
   /** Resolve the module at `url`. Defaults to its real path, following symbolic links. */
   resolveModule?: (url: URL) => URL | Promise<URL>
   /**
+   * Extensions to type and store modules by in place of their own, such as `{ '.jsx': '.js' }`.
+   * `readModule` must return source of the aliased type.
+   */
+  aliases?: Record<string, string>
+  /**
    * Sign the application. Defaults to `true` for `ios-arm64`, as an iPhone or iPad only runs signed
    * code, and to `false` otherwise.
    */
