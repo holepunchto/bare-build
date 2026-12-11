@@ -7,6 +7,7 @@ const { isMac, isLinux, platform, arch } = require('which-runtime')
 const { version: os } = require('bare-os/package')
 const build = require('.')
 const executable = require('./executable')
+const prebuilds = require('./lib/prebuilds')
 const { paths, run } = require('./test/helpers')
 
 const fixtures = path.resolve(__dirname, 'test', 'fixtures')
@@ -1130,6 +1131,47 @@ test('the runtime of a platform must have a prebuild for its hosts', async (t) =
       })
     ),
     /Runtime has no prebuild for 'linux-x64'/
+  )
+
+  t.alike(fs.readdirSync(out), [])
+})
+
+test('a runtime declares the minimum version of a platform', async (t) => {
+  const minimumVersion = async (declared) => {
+    const [app] = await artifacts(
+      build(path.join(fixtures, 'basic', 'app.js'), {
+        out: await t.tmp(),
+        base: path.join(fixtures, 'basic'),
+        identifier,
+        hosts: ['darwin-arm64'],
+        runtime: { prebuilds, platforms: { darwin: { minimumVersion: declared } } }
+      })
+    )
+
+    const plist = fs.readFileSync(path.join(app.path, 'Contents', 'Info.plist'), 'utf8')
+
+    return plist.match(/<key>LSMinimumSystemVersion<\/key>\s*<string>(.+)<\/string>/)[1]
+  }
+
+  t.is(await minimumVersion('14.4'), '14.4', 'raises the default')
+  t.is(await minimumVersion('12.0'), '13.0', 'never lowers the default')
+})
+
+test('the minimum version of a platform cannot be below that of its runtime', async (t) => {
+  const out = await t.tmp()
+
+  await t.exception(
+    artifacts(
+      build(path.join(fixtures, 'basic', 'app.js'), {
+        out,
+        base: path.join(fixtures, 'basic'),
+        identifier,
+        hosts: ['darwin-arm64'],
+        runtime: { prebuilds, platforms: { darwin: { minimumVersion: '14.4' } } },
+        darwin: { minimumVersion: '14.2' }
+      })
+    ),
+    /Runtime requires `darwin.minimumVersion` of at least '14.4', got '14.2'/
   )
 
   t.alike(fs.readdirSync(out), [])

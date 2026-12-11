@@ -100,6 +100,29 @@ exports.prebuilds = {
 
 `type` is `executable` or `shared-library`. Android apps and packages need a `shared-library`, and everything else needs an `executable`. `dependencies` lists files to ship next to the prebuild, such as `.so` and `.dex` files on Android and `.dll` and `.pri` files on Windows. Only Android and Windows apps and packages can ship them, so a build fails if a prebuild for any other host or format lists any.
 
+### Platform requirements
+
+A runtime can also export a `platforms` object, which declares what its prebuilds require of the apps and packages of each platform:
+
+```js
+exports.platforms = {
+  darwin: { minimumVersion: '14.4' },
+  ios: { minimumVersion: '18.0' },
+  android: {
+    activity: 'com.example.runtime.Activity',
+    configChanges: ['orientation', 'screenSize'],
+    permissions: ['android.permission.CAMERA']
+  }
+}
+```
+
+| Platform                            | Key              | Effect                                                                                                                                                                           |
+| :---------------------------------- | :--------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `darwin`, `ios`, `android`, `win32` | `minimumVersion` | The lowest OS version, or SDK version on Android, that the prebuilds run on. It raises the default `minimumVersion` of the platform, and a build fails if one below it is given. |
+| `android`                           | `activity`       | The class of the activity that runs the application. Defaults to `to.holepunch.bare.Activity`.                                                                                   |
+| `android`                           | `configChanges`  | The configuration changes the activity handles itself. Defaults to every change, as a Bare application draws its own interface.                                                  |
+| `android`                           | `permissions`    | The permissions the runtime needs, which are requested along with `android.permission.INTERNET` and those in `android.permissions`.                                              |
+
 ## API
 
 #### `for await (const resource of build(entry[, options]))`
