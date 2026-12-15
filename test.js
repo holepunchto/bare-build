@@ -8,6 +8,7 @@ const { version: os } = require('bare-os/package')
 const build = require('.')
 const executable = require('./executable')
 const prebuilds = require('./lib/prebuilds')
+const { MachO } = require('bare-lief')
 const { paths, run } = require('./test/helpers')
 
 const fixtures = path.resolve(__dirname, 'test', 'fixtures')
@@ -1048,19 +1049,6 @@ test('a prebuild with dependencies that the build cannot ship', async (t) => {
       build(path.join(fixtures, 'basic', 'app.js'), {
         out,
         base: path.join(fixtures, 'basic'),
-        identifier,
-        hosts: ['linux-x64'],
-        runtime: { prebuilds: { 'linux-x64': prebuild } }
-      })
-    ),
-    /Runtime has dependencies for 'linux-x64' that the `app` format can't ship/
-  )
-
-  await t.exception(
-    artifacts(
-      build(path.join(fixtures, 'basic', 'app.js'), {
-        out,
-        base: path.join(fixtures, 'basic'),
         format: 'executable',
         hosts: ['win32-x64'],
         runtime: { prebuilds: { 'win32-x64': prebuild } }
@@ -1070,6 +1058,87 @@ test('a prebuild with dependencies that the build cannot ship', async (t) => {
   )
 
   t.alike(fs.readdirSync(out), [])
+})
+
+test('a darwin app ships the frameworks of its runtime for all of its hosts', async (t) => {
+  const tmp = await t.tmp()
+  const out = path.join(tmp, 'out')
+
+  const hosts = ['darwin-arm64', 'darwin-x64']
+
+  const runtime = { prebuilds: {} }
+
+  for (const host of hosts) {
+    const framework = path.join(tmp, host, 'Dependency.framework')
+
+    fs.mkdirSync(path.join(framework, 'Versions', 'A', 'Resources'), { recursive: true })
+    fs.copyFileSync(prebuilds[host]().path, path.join(framework, 'Versions', 'A', 'Dependency'))
+    fs.writeFileSync(
+      path.join(framework, 'Versions', 'A', 'Resources', 'Info.plist'),
+      frameworkPropertyList
+    )
+    fs.symlinkSync('A', path.join(framework, 'Versions', 'Current'))
+    fs.symlinkSync('Versions/Current/Dependency', path.join(framework, 'Dependency'))
+    fs.symlinkSync('Versions/Current/Resources', path.join(framework, 'Resources'))
+
+    runtime.prebuilds[host] = () => ({ ...prebuilds[host](), dependencies: [framework] })
+  }
+
+  const result = []
+
+  for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
+    out,
+    base: path.join(fixtures, 'basic'),
+    identifier,
+    hosts,
+    runtime
+  })) {
+    result.push(path.relative(path.join(out, 'darwin'), resource.path))
+  }
+
+  const framework = path.join(
+    out,
+    'darwin',
+    'My App.app',
+    'Contents',
+    'Frameworks',
+    'Dependency.framework'
+  )
+
+  t.ok(result.includes(path.join('My App.app', 'Contents', 'Frameworks', 'Dependency.framework')))
+  t.ok(fs.lstatSync(path.join(framework, 'Dependency')).isSymbolicLink(), 'keeps the symlinks')
+  t.is(
+    [...MachO.FatBinary.parse(fs.readFileSync(path.join(framework, 'Dependency')))].length,
+    2,
+    'merges the binaries of the hosts'
+  )
+})
+
+test('a linux app ships the shared libraries of its runtime', async (t) => {
+  const tmp = await t.tmp()
+  const out = path.join(tmp, 'out')
+
+  const library = path.join(tmp, 'libdependency.so')
+  fs.writeFileSync(library, 'library')
+
+  const prebuild = () => ({ ...prebuilds['linux-arm64'](), dependencies: [library] })
+
+  const result = []
+
+  for await (const resource of build(path.join(fixtures, 'basic', 'app.js'), {
+    out,
+    base: path.join(fixtures, 'basic'),
+    identifier,
+    hosts: ['linux-arm64'],
+    runtime: { prebuilds: { 'linux-arm64': prebuild } }
+  })) {
+    result.push(path.relative(path.join(out, 'linux-arm64'), resource.path))
+  }
+
+  const shipped = path.join('My App.AppDir', 'usr', 'lib', 'libdependency.so')
+
+  t.ok(result.includes(shipped))
+  t.is(fs.readFileSync(path.join(out, 'linux-arm64', shipped), 'utf8'), 'library')
 })
 
 test('an executable does not support a preflight or linked modules', async (t) => {
@@ -1227,3 +1296,18 @@ async function artifacts(resources) {
 
   return result
 }
+
+const frameworkPropertyList = `\
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key>
+  <string>Dependency</string>
+  <key>CFBundleIdentifier</key>
+  <string>com.example.Dependency</string>
+  <key>CFBundlePackageType</key>
+  <string>FMWK</string>
+</dict>
+</plist>
+`
